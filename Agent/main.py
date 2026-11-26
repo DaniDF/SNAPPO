@@ -5,7 +5,6 @@ import socket
 
 import typer
 from typing_extensions import Annotated
-import math
 import os
 
 import board
@@ -21,6 +20,11 @@ NUM_GAMES = 10
 NUM_ITERATIONS = 100
 X_GAME_SIZE = 20
 Y_GAME_SIZE = 20
+
+REWARD_APPLE = 10.0
+REWARD_STEP = -0.01
+PENALTY_DEATH = -10.0
+DISTANCE_REMAPPING = 0.1
 
 launcher = typer.Typer(help="Play the game")
 
@@ -59,7 +63,7 @@ def main(
 
     flag_save_policy = len(ckpt_dir) > 0
 
-    policy = ActorCritic(input_shape=(x_size*y_size,), action_dim=4)
+    policy = ActorCritic(input_shape=(x_size*y_size,), action_dim=4, learning_rate=1e-3)
 
     if load_ckpt_enabled and len(ckpt_dir) == 0:
         log.error("[Main] Unspecified -c checkpoit dir when enabled -C option (loading model)")
@@ -89,14 +93,14 @@ def main(
         log.info(f"[Main] Training iteration {iteration} losses: {losses}")
         agent.clear_memory()
 
-        if len(ckpt_dir) > 0:
+        if flag_save_policy:
             actor_dir_path = os.path.join(ckpt_dir,"actor")
             critic_dir_path = os.path.join(ckpt_dir,"critic")
 
             os.makedirs(actor_dir_path, exist_ok=True)
             os.makedirs(critic_dir_path, exist_ok=True)
 
-            if flag_save_policy and iteration > 10 and iteration%int(iteration/10) == 9:
+            if iteration > 10 and iteration%int(n_iterations/10) == 9:
                 if flag_save_policy:
                     utils.save_policy(policy, dir=ckpt_dir)
 
@@ -122,21 +126,22 @@ def play_game(log: logging.Logger, socket_path: str, agent: Agent, x_size: int, 
 
             if not game.gameover:
                 snake_head = game.snake[0]
-                apple_distance = math.sqrt(math.pow(snake_head.x - game.apple.x, 2) + math.pow(snake_head.y - game.apple.y, 2))
+                apple_distance = abs(snake_head.x - game.apple.x) + abs(snake_head.y - game.apple.y)
 
                 if flag_first_board:
                     flag_first_board = False
                     old_apple_distance = apple_distance
+                    old_game_score = game.get_score()
                 else:
                     # TODO Think about giving rewards based on score difference instead of the current score (current_score - previews_score) to actually reward the model when it gets an apple
                     # Possible problems: getting an apple when the snake is 2 is the same as when it is 50, but the difficulty is much higher (future me problem)
 
                     score = None
                     if game.get_score() == old_game_score:
-                        score = -(apple_distance - old_apple_distance)
+                        score = -(apple_distance - old_apple_distance)*DISTANCE_REMAPPING + REWARD_STEP
                         log.debug(f"[Main] Agent reward for NO EATING: {score}")
                     else:
-                        score = 10
+                        score = REWARD_APPLE
                         log.debug(f"[Main] Agent reward for EATING: {score}")
 
                     agent.reward(score)
@@ -149,7 +154,7 @@ def play_game(log: logging.Logger, socket_path: str, agent: Agent, x_size: int, 
                 conn.sendall(move.marshal().encode())
             else:
                 flag_stop = True
-                agent.reward(-10, is_terminal=True)
+                agent.reward(PENALTY_DEATH, is_terminal=True)
                 log.info("[Main] GAME OVER")
 
 

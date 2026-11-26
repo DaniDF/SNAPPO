@@ -22,9 +22,16 @@ class Agent:
             "is_terminals": []
         }
 
-    def predict(self, board: b.Board) -> b.Move:
+
+    def move(self, board: b.Board) -> b.Move:
         state = np.array(board.grid, dtype=np.float32).ravel()
         state /= np.linalg.norm(state)
+        return b.from_int_to_Move(self.__policy.choose_action(state))
+    
+
+    def predict(self, board: b.Board) -> b.Move:
+        state = np.array(board.grid, dtype=np.float32)
+        state = (state/2.0).ravel()
         action, log_prob, value = self.__policy.get_action(state=state)
     
         self.__memory["states"].append(state)

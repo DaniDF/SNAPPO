@@ -9,9 +9,9 @@ class ActorCritic(tf.keras.Model):
         # Defining the actor model
         self.__actor = tf.keras.models.Sequential([
             tf.keras.layers.Input(shape=input_shape, dtype=tf.float32),
-            tf.keras.layers.Dense(512, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
-            tf.keras.layers.Dense(256, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(128, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
+            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
             tf.keras.layers.Dense(action_dim, activation="softmax")
         ])
         self.__actor.compile(optimizer=tf.keras.optimizers.Adam(learning_rate))
@@ -19,15 +19,32 @@ class ActorCritic(tf.keras.Model):
         # Defining the critic model
         self.__critic = tf.keras.models.Sequential([
             tf.keras.layers.Input(shape=input_shape, dtype=tf.float32),
-            tf.keras.layers.Dense(512, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
-            tf.keras.layers.Dense(256, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(128, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
+            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
             tf.keras.layers.Dense(1)
         ])
         self.__critic.compile(optimizer=tf.keras.optimizers.Adam(learning_rate))
 
-        
+
+    def choose_action(self, state):
+        """
+        This function is not probabilistic: uses the policy model to choose the most likelihood action.
+    
+        For a probabilistic choice see get_action.
+        """
+
+        action_probs = self.__actor(tf.convert_to_tensor([state]), dtype=tf.float32)[0]
+        return np.argmax(action_probs)
+
+
     def get_action(self, state):
+        """
+        Given the provided state chooses an action besaed on the probability distribution provided by the policy model.
+
+        Returns the choosen action, it pobability (logarithmic), and the evauation based on the critic model.
+        """
+
         action_probs = self.__actor(tf.convert_to_tensor([state]), dtype=tf.float32)[0]
         dist = tfp.distributions.Categorical(action_probs)
 
@@ -39,11 +56,19 @@ class ActorCritic(tf.keras.Model):
     
     
     def evaluate(self, state):
+        """
+        Uses the critic model to evaluate a given state.
+        """
+
         value = self.__critic(tf.convert_to_tensor([state]), dtype=tf.float32)
         return tf.squeeze(value).numpy().item()
 
 
     def ppo_update(self, memories, batch_size=10, gamma=0.99, lambd=0.95, epsilon_clip=0.2, k_epochs=10, entropy_coef=0.01):
+        """
+        Updates the models (policy and critic) weights using the provided memories.
+        """
+
         states = np.array(memories["states"], dtype=np.float32)
         actions = np.array(memories["actions"], dtype=np.float32)
         values = np.array(memories["values"], dtype=np.float32)
