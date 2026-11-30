@@ -9,9 +9,10 @@ class ActorCritic(tf.keras.Model):
         # Defining the actor model
         self.__actor = tf.keras.models.Sequential([
             tf.keras.layers.Input(shape=input_shape, dtype=tf.float32),
-            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
-            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(4196, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
+            tf.keras.layers.Dense(2048, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(2048, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(1024, activation="relu", dtype=tf.float32),
             tf.keras.layers.Dense(action_dim, activation="softmax")
         ])
         self.__actor.compile(optimizer=tf.keras.optimizers.Adam(learning_rate))
@@ -19,9 +20,9 @@ class ActorCritic(tf.keras.Model):
         # Defining the critic model
         self.__critic = tf.keras.models.Sequential([
             tf.keras.layers.Input(shape=input_shape, dtype=tf.float32),
-            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
-            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(2024, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(4196, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
+            tf.keras.layers.Dense(2048, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(1024, activation="relu", dtype=tf.float32),
             tf.keras.layers.Dense(1)
         ])
         self.__critic.compile(optimizer=tf.keras.optimizers.Adam(learning_rate))
@@ -64,7 +65,7 @@ class ActorCritic(tf.keras.Model):
         return tf.squeeze(value).numpy().item()
 
 
-    def ppo_update(self, memories, batch_size=10, gamma=0.99, lambd=0.95, epsilon_clip=0.2, k_epochs=10, entropy_coef=0.01):
+    def ppo_update(self, memories, batch_size=128, gamma=0.99, lambd=0.95, epsilon_clip=0.2, k_epochs=10, entropy_coef=0.01):
         """
         Updates the models (policy and critic) weights using the provided memories.
         """

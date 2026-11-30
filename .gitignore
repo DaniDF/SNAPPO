@@ -1,5 +1,8 @@
 bin/
 temp/
 ckpt/
+venv/
+lib/
+__pycache__
 
 temp*

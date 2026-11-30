@@ -1,8 +1,7 @@
 import numpy as np
 
-import board as b
 import logging
-from actor import ActorCritic
+from Agent.actor import ActorCritic
 
 class Agent:
     def __init__(self, policy: ActorCritic, logger: logging.Logger|None = None):
@@ -23,15 +22,14 @@ class Agent:
         }
 
 
-    def move(self, board: b.Board) -> b.Move:
+    def move(self, board):
         state = np.array(board.grid, dtype=np.float32).ravel()
         state /= np.linalg.norm(state)
-        return b.from_int_to_Move(self.__policy.choose_action(state))
+        return self.__policy.choose_action(state)
     
 
-    def predict(self, board: b.Board) -> b.Move:
-        state = np.array(board.grid, dtype=np.float32)
-        state = (state/2.0).ravel()
+    def predict(self, board):
+        state = (board/2.0).ravel()
         action, log_prob, value = self.__policy.get_action(state=state)
     
         self.__memory["states"].append(state)
@@ -41,7 +39,7 @@ class Agent:
 
         self.__log.debug(f"[Agent] Action: {action} Log_prob: {log_prob}")
 
-        return b.from_int_to_Move(action)
+        return action
 
     def reward(self, reward: float, is_terminal: bool = False):
         self.__memory["rewards"].append(reward)

@@ -1,6 +1,6 @@
 import os
 
-from actor import ActorCritic
+from Agent.actor import ActorCritic
 
 MODEL_WEIGHTS_CHECKPOINT_PATH_KEY = "model_weights_checkpoint_path"
 MODEL_CHECKPOINT_PATH_KEY = "model_checkpoint_path"
