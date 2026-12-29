@@ -213,6 +213,7 @@ func (board *Board) shiftSnakeToCell(cell Cell) {
 		copy(board.Snake[2:], board.Snake[1:])
 		board.Snake[1] = board.Snake[0]
 		board.Snake[0] = cell
+		board.Grid[cell.Y][cell.X] = SNAKE
 
 		board.Apple = generateNewApple(board.Snake, board.Height, board.Width, board.rand)
 		board.Grid[board.Apple.Y][board.Apple.X] = APPLE
@@ -230,7 +231,6 @@ func (board *Board) shiftSnakeToCell(cell Cell) {
 			board.Grid[shiftPosition.Y][shiftPosition.X] = EMPTY
 		}
 	}
-
 }
 
 // Generates a new valid apple given the grid size and the snake position

@@ -24,7 +24,7 @@ class RecordEvent:
         elif render_mode == "human":
             return render_human_frame(board)
         elif render_mode == "unicode":
-            print(unicode_render(board))
+            print(unicode_render(board), flush=True)
             return
 
 class Recorder:
@@ -64,3 +64,6 @@ class Recorder:
             self._current_event = 0
         else:
             self._current_event = None
+
+    def len(self):
+        return len(self._history)
