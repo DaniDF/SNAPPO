@@ -3,16 +3,14 @@ import tensorflow_probability as tfp
 import numpy as np
 
 class ActorCritic(tf.keras.Model):
-    def __init__(self, input_shape: tuple[int], action_dim: int, learning_rate = 3e-4):
+    def __init__(self, input_shape: tuple[int], action_dim: int, learning_rate = 1e-4):
         super(ActorCritic, self).__init__()
         
         # Defining the actor model
         self.__actor = tf.keras.models.Sequential([
             tf.keras.layers.Input(shape=input_shape, dtype=tf.float32),
-            tf.keras.layers.Dense(4196, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
-            tf.keras.layers.Dense(2048, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(2048, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(1024, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(128, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(128, activation="relu", dtype=tf.float32),
             tf.keras.layers.Dense(action_dim, activation="softmax")
         ])
         self.__actor.compile(optimizer=tf.keras.optimizers.Adam(learning_rate))
@@ -20,9 +18,8 @@ class ActorCritic(tf.keras.Model):
         # Defining the critic model
         self.__critic = tf.keras.models.Sequential([
             tf.keras.layers.Input(shape=input_shape, dtype=tf.float32),
-            tf.keras.layers.Dense(4196, activation="relu", dtype=tf.float32),  # TODO Evaluate swish or gelu
-            tf.keras.layers.Dense(2048, activation="relu", dtype=tf.float32),
-            tf.keras.layers.Dense(1024, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(128, activation="relu", dtype=tf.float32),
+            tf.keras.layers.Dense(128, activation="relu", dtype=tf.float32),
             tf.keras.layers.Dense(1)
         ])
         self.__critic.compile(optimizer=tf.keras.optimizers.Adam(learning_rate))
@@ -46,8 +43,14 @@ class ActorCritic(tf.keras.Model):
         Returns the choosen action, it pobability (logarithmic), and the evauation based on the critic model.
         """
 
-        action_probs = self.__actor(tf.convert_to_tensor([state]), dtype=tf.float32)[0]
-        dist = tfp.distributions.Categorical(action_probs)
+        state_tf = tf.convert_to_tensor([state], dtype=tf.float32)
+        tf.debugging.assert_all_finite(state_tf, "Invalid state!")
+
+        action_probs = self.__actor(state_tf)[0]
+        tf.debugging.assert_all_finite(action_probs, "Invalid action!")
+        tf.debugging.assert_greater_equal(action_probs, tf.zeros_like(action_probs))
+        tf.debugging.assert_near(tf.reduce_sum(action_probs), tf.constant(1.0))
+        dist = tfp.distributions.Categorical(probs=action_probs)
 
         action = dist.sample()
         log_prob = dist.log_prob(action)
@@ -61,7 +64,7 @@ class ActorCritic(tf.keras.Model):
         Uses the critic model to evaluate a given state.
         """
 
-        value = self.__critic(tf.convert_to_tensor([state]), dtype=tf.float32)
+        value = self.__critic(tf.convert_to_tensor([state], dtype=tf.float32))
         return tf.squeeze(value).numpy().item()
 
 
@@ -71,7 +74,7 @@ class ActorCritic(tf.keras.Model):
         """
 
         states = np.array(memories["states"], dtype=np.float32)
-        actions = np.array(memories["actions"], dtype=np.float32)
+        actions = np.array(memories["actions"], dtype=np.int32)
         values = np.array(memories["values"], dtype=np.float32)
         log_probs = np.array(memories["log_probs"], dtype=np.float32)
         rewards = np.array(memories["rewards"], dtype=np.float32)
@@ -109,7 +112,10 @@ class ActorCritic(tf.keras.Model):
                     advantages_tf = tf.convert_to_tensor(advantages[batch])
 
                     probs = self.__actor(states_tf)
-                    dist = tfp.distributions.Categorical(probs)
+                    tf.debugging.assert_all_finite(probs, "Invalid action!")
+                    tf.debugging.assert_greater_equal(probs, tf.zeros_like(probs))
+                    tf.debugging.assert_near(tf.reduce_sum(probs[0]), tf.constant(1.0))
+                    dist = tfp.distributions.Categorical(probs=probs)
                     new_probs = dist.log_prob(actions_tf)
                     entropy = dist.entropy()
 
@@ -127,12 +133,22 @@ class ActorCritic(tf.keras.Model):
                     critic_loss = tf.reduce_mean(tf.square(returns_tf - value))
 
                 gradients_actor = tape.gradient(actor_loss, self.__actor.trainable_variables)
+                tf.debugging.assert_all_finite(actor_loss, "Actor loss became NaN")
+                for gradient in gradients_actor:
+                    if gradient is not None:
+                        tf.debugging.assert_all_finite(gradient,"Actor gradient became NaN")
+                gradients_actor, _ = tf.clip_by_global_norm(gradients_actor, 0.5)
                 self.__actor.optimizer.apply_gradients(zip(gradients_actor, self.__actor.trainable_variables))
 
                 gradients_critic = tape.gradient(critic_loss, self.__critic.trainable_variables)
+                tf.debugging.assert_all_finite(critic_loss, "Critic loss became NaN")
+                for gradient in gradients_critic:
+                    if gradient is not None:
+                        tf.debugging.assert_all_finite(gradient,"Critic gradient became NaN")
+                gradients_critic, _ = tf.clip_by_global_norm(gradients_critic, 0.5)
                 self.__critic.optimizer.apply_gradients(zip(gradients_critic, self.__critic.trainable_variables))
                 
-                del tape 
+                del tape
 
                 batch_losses.append([np.mean(actor_loss), np.mean(critic_loss)])
 

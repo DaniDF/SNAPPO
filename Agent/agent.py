@@ -2,6 +2,7 @@ import numpy as np
 
 import logging
 from Agent.actor import ActorCritic
+from Game.snake_env.definitions import GameEntity
 
 class Agent:
     def __init__(self, policy: ActorCritic, logger: logging.Logger|None = None):
@@ -29,7 +30,7 @@ class Agent:
     
 
     def predict(self, board):
-        state = (board/2.0).ravel()
+        state = self.__encode_state(board)
         action, log_prob, value = self.__policy.get_action(state=state)
     
         self.__memory["states"].append(state)
@@ -46,5 +47,8 @@ class Agent:
         self.__memory["is_terminals"].append(is_terminal)
 
 
-    def train(self):
-        return self.__policy.ppo_update(self.__memory)
+    def train(self, **kwargs):
+        return self.__policy.ppo_update(self.__memory, **kwargs)
+
+    def __encode_state(_, state):
+        return np.eye(GameEntity.SNAKE_HEAD.value-GameEntity.EMPTY.value+1, dtype=np.float32)[state].ravel()
