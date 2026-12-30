@@ -110,20 +110,20 @@ def play_game(log: logging.Logger, agent: Agent, width: int, height: int, record
 
         observation, reward, termination, truncation, _ = snake.step(move)
 
-        snake_head_x, snake_head_y = get_position(observation, GameEntity.SNAKE_HEAD.value)
-        apple_x, apple_y = get_position(observation, GameEntity.APPLE.value)
-        apple_distance = abs(snake_head_x - apple_x) + abs(snake_head_y - apple_y)
-
         done = termination or truncation
 
         if not done:
+            snake_head_x, snake_head_y = get_position(observation, GameEntity.SNAKE_HEAD.value)
+            apple_x, apple_y = get_position(observation, GameEntity.APPLE.value)
+            apple_distance = abs(snake_head_x - apple_x) + abs(snake_head_y - apple_y)
+
+            old_apple_distance = apple_distance
+
             score = -(apple_distance - old_apple_distance)*DISTANCE_REMAPPING + REWARD_STEP + reward
             agent.reward(score)
         else:
             agent.reward(reward, is_terminal=True)
             log.debug("[Main] GAME OVER")
-
-        old_apple_distance = apple_distance
     
     return snake.get_recorder()
 

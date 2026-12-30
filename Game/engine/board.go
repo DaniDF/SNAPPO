@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+var ErrAppleNoSpaceLeft = errors.New("Can't generate new apple: no space left")
+
 type GameEntity uint8
 type Move uint8
 
@@ -52,7 +54,7 @@ type Board struct {
 }
 
 // Initialise a new Board given X and Y sizes.
-func CreateNewBoard(height uint8, width uint8, seed *uint64) Board {
+func CreateNewBoard(height uint8, width uint8, seed *uint64) (Board, error) {
 	var seed1, seed2 uint64
 	if seed != nil {
 		seed1 = *seed
@@ -80,7 +82,10 @@ func CreateNewBoard(height uint8, width uint8, seed *uint64) Board {
 		snake[1].Y = snake[0].Y + uint8(rand.IntN(2)-1)
 	}
 
-	apple := generateNewApple(snake, height, width, rand)
+	apple, err := generateNewApple(snake, height, width, rand)
+	if err != nil {
+		return Board{}, err
+	}
 
 	grid[apple.Y][apple.X] = APPLE
 	grid[snake[0].Y][snake[0].X] = SNAKE
@@ -96,7 +101,7 @@ func CreateNewBoard(height uint8, width uint8, seed *uint64) Board {
 		Gameover: false,
 
 		rand: rand,
-	}
+	}, nil
 }
 
 func (board Board) getGrid() [][]GameEntity {
@@ -188,9 +193,7 @@ func (board *Board) Move(direction Move) (bool, error) {
 	}
 
 	ateApple := board.Grid[shiftCell.Y][shiftCell.X] == APPLE
-	board.shiftSnakeToCell(shiftCell)
-
-	return ateApple, nil
+	return ateApple, board.shiftSnakeToCell(shiftCell)
 }
 
 // Checks if moving the snake's head into the defined cell is valid or not
@@ -207,7 +210,7 @@ func (board Board) validateMove(cell Cell) error {
 }
 
 // Moves the snake's head into the provided cell and the rest of the snake accordingly
-func (board *Board) shiftSnakeToCell(cell Cell) {
+func (board *Board) shiftSnakeToCell(cell Cell) error {
 	if cell.equals(board.Apple) {
 		board.Snake = append(board.Snake, board.Snake[len(board.Snake)-1])
 		copy(board.Snake[2:], board.Snake[1:])
@@ -215,7 +218,12 @@ func (board *Board) shiftSnakeToCell(cell Cell) {
 		board.Snake[0] = cell
 		board.Grid[cell.Y][cell.X] = SNAKE
 
-		board.Apple = generateNewApple(board.Snake, board.Height, board.Width, board.rand)
+		apple, err := generateNewApple(board.Snake, board.Height, board.Width, board.rand)
+		if err != nil {
+			return err
+		}
+
+		board.Apple = apple
 		board.Grid[board.Apple.Y][board.Apple.X] = APPLE
 
 	} else {
@@ -231,10 +239,16 @@ func (board *Board) shiftSnakeToCell(cell Cell) {
 			board.Grid[shiftPosition.Y][shiftPosition.X] = EMPTY
 		}
 	}
+
+	return nil
 }
 
-// Generates a new valid apple given the grid size and the snake position
-func generateNewApple(snake []Cell, height uint8, width uint8, rand *rand.Rand) Cell { // TODO Choose only among valid cells
+// Generates a new valid apple given the grid size and the snake position, returns an error if there is no space left.
+func generateNewApple(snake []Cell, height uint8, width uint8, rand *rand.Rand) (Cell, error) {
+	if len(snake) == int(width)*int(height) { // If the snake occupies all the cells => GAMEOVER
+		return Cell{}, ErrAppleNoSpaceLeft
+	}
+
 	apple := Cell{X: snake[0].X, Y: snake[0].Y}
 
 	for slices.Contains(snake, apple) {
@@ -242,7 +256,7 @@ func generateNewApple(snake []Cell, height uint8, width uint8, rand *rand.Rand) 
 		apple.Y = uint8(rand.IntN(int(height)))
 	}
 
-	return apple
+	return apple, nil
 }
 
 /*

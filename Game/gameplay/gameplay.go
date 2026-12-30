@@ -85,13 +85,16 @@ func WithFaultPenalty(faultPenalty float32) GameplayParametersOption {
 }
 
 // Creates a new gameplay with the provided parameters
-func CreateNewGameplay(updateParameters ...GameplayParametersOption) Gameplay {
+func CreateNewGameplay(updateParameters ...GameplayParametersOption) (Gameplay, error) {
 	parameters := defaultParameters()
 	for _, updateParameter := range updateParameters {
 		updateParameter(&parameters)
 	}
 
-	board := engine.CreateNewBoard(parameters.height, parameters.width, parameters.seed)
+	board, err := engine.CreateNewBoard(parameters.height, parameters.width, parameters.seed)
+	if err != nil {
+		return Gameplay{}, err
+	}
 
 	result := Gameplay{
 		Board:          &board,
@@ -100,7 +103,7 @@ func CreateNewGameplay(updateParameters ...GameplayParametersOption) Gameplay {
 		parameters: parameters,
 	}
 
-	return result
+	return result, nil
 }
 
 // Moves the snake in the specified direction by move.
@@ -114,8 +117,10 @@ func (gp *Gameplay) Move(move engine.Move) (float32, error) {
 	gp.RemainingMoves--
 
 	ateApple, err := gp.Board.Move(move)
-	if err != nil {
+	if err == engine.ErrAppleNoSpaceLeft {
 		gp.Terminated = true
+	} else if err != nil {
+		gp.RemainingMoves = 0
 		return gp.parameters.faultPenalty, err
 	}
 

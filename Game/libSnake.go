@@ -36,9 +36,14 @@ func InitEnvironment(seed uint64, height uint8, width uint8, maxMoves uint, eatA
 		params = append(params, gameplay.WithSeed(&temp))
 	}
 
+	gp, err := gameplay.CreateNewGameplay(params...)
+	if err != nil {
+		panic("Impossible to generate the environment with this parameters: " + err.Error())
+	}
+
 	env = environment{
 		ctx:      context.Background(),
-		game:     gameplay.CreateNewGameplay(params...),
+		game:     gp,
 		renderer: serializer.NewSerializer(),
 	}
 
